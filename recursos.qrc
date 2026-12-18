@@ -1,0 +1,22 @@
+<RCC>
+    <qresource prefix="/">
+        <file>main.qml</file>
+        <file>estilo/qmldir</file>
+        <file>estilo/Style.qml</file>
+        <file>estilo/Estado.qml</file>
+        <file>BarraAlarmas.qml</file>
+        <file>FilaInvernaderos.qml</file>
+        <file>MenuLateral.qml</file>
+        <file>Tarjeta.qml</file>
+        <file>BotonSeleccion.qml</file>
+        <file>VistaGeneral.qml</file>
+        <file>DetalleInvernadero.qml</file>
+        <file>Historial.qml</file>
+        <file>Tendencias.qml</file>
+        <file>ProgramacionRiego.qml</file>
+        <file>Consignas.qml</file>
+        <file>Confirmacion.qml</file>
+        <file>DialogoUsuario.qml</file>
+        <file>VentanaAlarma.qml</file>
+    </qresource>
+</RCC>

@@ -1,0 +1,20 @@
+# Compilación de Qt Creator
+build/
+build-*/
+*.o
+*.obj
+Makefile*
+moc_*
+qrc_*.cpp
+ui_*.h
+*.exe
+debug/
+release/
+
+# Configuración local de Qt Creator
+.qtcreator/
+*.pro.user
+*.pro.user.*
+
+# Capturas antiguas (las válidas están en capturas_final/)
+capturas/
