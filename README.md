@@ -1,7 +1,17 @@
 # Prototipo QML · versión final (entrega 4)
 
-Sin lógica: datos fijos en ListModel / arrays. Abrir `invernadero.pro` en Qt Creator y ejecutar.
-Incluye los 15 cambios de la «Evaluación con usuarios» del documento de la entrega 4.
+## Compilar y ejecutar
+
+**Requisitos:** Qt 6 con los módulos Qt Quick y Qt Quick Controls 2, y Qt Creator.
+Probado con Qt 6.11.3 · MinGW 64-bit en Windows.
+
+1. Clonar el repositorio y situarse en la versión de la entrega:
+2. Abrir `invernadero.pro` en Qt Creator.
+3. Elegir el kit «Desktop Qt 6.x MinGW 64-bit» (o el que haya en el laboratorio) y pulsar *Configure Project*.
+4. Ejecutar con **Ctrl+R** (o el triángulo verde).
+
+La ventana se abre en modo PC (1920×1080). Con **F2** pasa al panel de la caseta (1024×600).
+No hace falta el simulador: es un prototipo sin lógica, con datos fijos.
 
 ## Teclas para probar
 - **F2** cambia entre PC (1920×1080, José Luis · Ingeniero) y panel de la caseta
