@@ -12,7 +12,7 @@ Popup {
     width: Style.panel ? 720 : 820
     modal: true
     closePolicy: Popup.NoAutoClose
-    visible: Estado.alarma === 1
+    visible: Estado.alarma === 1 && supervisor.critica
     padding: 0
     Overlay.modal: Rectangle { color: Style.sombra }
 
@@ -30,7 +30,7 @@ Popup {
             radius: Style.radio
             Label {
                 anchors.centerIn: parent
-                text: "⚠  ALARMA CRÍTICA · HELADA"
+                text: "⚠  ALARMA CRÍTICA · " + supervisor.titulo
                 color: Style.blanco
                 font.pixelSize: Style.tamTitulo
                 font.bold: true
@@ -41,8 +41,8 @@ Popup {
             Layout.fillWidth: true
             Layout.margins: Style.margen
             spacing: Style.separacion
-            Label { text: "Invernadero 2 · Pimiento"; font.pixelSize: Style.tamTitulo; font.bold: true; color: Style.texto }
-            Label { text: "Temperatura interior 4,8 °C (umbral 5 °C) · desde las 04:35"; font.pixelSize: Style.tamTexto; color: Style.texto }
+            Label { text: supervisor.invernadero > 0 ? "Invernadero " + Estado.nombres[supervisor.invernadero - 1].substring(5) : ""; font.pixelSize: Style.tamTitulo; font.bold: true; color: Style.texto }
+            Label { text: "Temperatura " + supervisor.detalle + " · desde las " + supervisor.desde; font.pixelSize: Style.tamTexto; color: Style.texto }
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 64
@@ -53,7 +53,7 @@ Popup {
                     anchors.margins: Style.separacion
                     verticalAlignment: Text.AlignVCenter
                     wrapMode: Text.WordWrap
-                    text: "Acción recomendada: cierra las ventanas y enciende la calefacción."
+                    text: "Acción recomendada: " + supervisor.accion
                     font.pixelSize: Style.tamTexto
                     font.bold: true
                     color: Style.texto
@@ -70,7 +70,7 @@ Popup {
                     font.pixelSize: Style.tamTexto
                     Layout.fillWidth: true
                     Layout.preferredHeight: 72
-                    onClicked: Estado.silenciada = true
+                    onClicked: supervisor.silenciar()
                 }
                 Item { Layout.preferredWidth: Style.margen }   // separa Silenciar de Enterado (HTA 1.2)
                 Button {
@@ -82,7 +82,7 @@ Popup {
                     // Sin sesión, pide el usuario antes (RF-09)
                     onClicked: {
                         if (Estado.usuario === "") { ApplicationWindow.window.dialogoUsuario.paraEnterado = true; ApplicationWindow.window.dialogoUsuario.open() }
-                        else { Estado.reconocidaPor = Estado.usuario; Estado.alarma = 2 }
+                        else supervisor.reconocer(Estado.usuario)
                     }
                 }
             }

@@ -5,7 +5,7 @@ import "estilo"
 
 // Zona fija de alarmas: siempre arriba, en todas las pantallas (RF-02).
 // Estados (Estado.alarma): 0 sin alarmas · 1 activa · 2 reconocida · 3 resuelta sin reconocer.
-// Sin lógica: F3 pasa de un estado al siguiente para enseñarlos todos.
+// Las alarmas las decide el Supervisor (C++); aquí se enseña la principal y cuántas hay.
 Rectangle {
     id: barra
     readonly property int estado: Estado.alarma
@@ -26,7 +26,7 @@ Rectangle {
 
         Label { text: "✓ Sin alarmas activas"; color: Style.texto; font.pixelSize: Style.tamTexto }
         Item { Layout.fillWidth: true }   // empuja lo siguiente a la derecha
-        Label { text: "Última: Helada · Inv. 2 · hoy 04:35 · Resuelta"; color: Style.textoSec; font.pixelSize: Style.tamEtiqueta }
+        Label { visible: supervisor.ultima !== ""; text: "Última: " + supervisor.ultima; color: Style.textoSec; font.pixelSize: Style.tamEtiqueta }
     }
 
     // Con la alarma de helada (CU2) en cualquiera de sus estados
@@ -45,7 +45,7 @@ Rectangle {
             color: barra.estado === 1 ? Style.blanco : Style.rojo
             Label {
                 anchors.centerIn: parent
-                text: "1"
+                text: supervisor.numAlarmas
                 font.pixelSize: Style.tamTitulo
                 font.bold: true
                 color: barra.estado === 1 ? Style.rojo : Style.blanco
@@ -58,7 +58,7 @@ Rectangle {
                 width: parent.width
                 elide: Text.ElideRight
                 text: (barra.estado === 1 ? "⚠ ACTIVA" : barra.estado === 2 ? "✓ RECONOCIDA" : "⚠ RESUELTA SIN RECONOCER")
-                      + " · HELADA · Inv. 2" + (Style.panel ? "" : " · Pimiento")
+                      + " · " + supervisor.titulo + " · Inv. " + supervisor.invernadero
                 color: barra.estado === 1 ? Style.blanco : Style.rojo
                 font.pixelSize: Style.panel ? Style.tamEtiqueta : Style.tamTexto
                 font.bold: true
@@ -66,9 +66,9 @@ Rectangle {
             Label {
                 width: parent.width
                 elide: Text.ElideRight
-                text: barra.estado === 1 ? "04:35 · 4,8 °C (umbral 5 °C)" + (Estado.silenciada ? " · silenciada" : "")
-                    : barra.estado === 2 ? "Reconocida por " + Estado.reconocidaPor + " · la helada sigue · 4,8 °C"
-                    : "04:35 – 05:10 · nadie la reconoció"
+                text: barra.estado === 1 ? supervisor.desde + " · " + supervisor.detalle + (Estado.silenciada ? " · silenciada" : "")
+                    : barra.estado === 2 ? "Reconocida por " + Estado.reconocidaPor + " · sigue · " + supervisor.detalle
+                    : "Desde las " + supervisor.desde + " · ya resuelta · nadie la reconoció"
                 color: barra.estado === 1 ? Style.blanco : Style.texto
                 font.pixelSize: Style.tamEtiqueta
             }
@@ -82,7 +82,7 @@ Rectangle {
             font.pixelSize: Style.tamEtiqueta
             Layout.preferredHeight: Style.altoBoton
             Layout.preferredWidth: implicitWidth + 24
-            onClicked: Estado.silenciada = true
+            onClicked: supervisor.silenciar()
         }
         Item { visible: barra.estado === 1; Layout.preferredWidth: Style.separacion }   // separa Silenciar de Enterado (HTA 1.2)
         Button {
@@ -96,12 +96,12 @@ Rectangle {
             // Sin sesión, pide el usuario antes (RF-09)
             onClicked: {
                 if (Estado.usuario === "") { ApplicationWindow.window.dialogoUsuario.paraEnterado = true; ApplicationWindow.window.dialogoUsuario.open() }
-                else { Estado.reconocidaPor = Estado.usuario; Estado.alarma = barra.estado === 3 ? 0 : 2 }
+                else supervisor.reconocer(Estado.usuario)
             }
         }
         Button {
             visible: barra.estado !== 3
-            text: "Ver Inv. 2 ›"
+            text: "Ver Inv. " + supervisor.invernadero + " ›"
             focusPolicy: Qt.NoFocus
             font.pixelSize: Style.tamEtiqueta
             Layout.preferredHeight: Style.altoBoton
