@@ -4,7 +4,7 @@ import QtQuick.Layouts
 import "estilo"
 
 // Detalle de invernadero · Contenedor E3 «Detalle de invernadero» · RF-01, RF-04, RF-05, CU1, CU2
-// Se entra desde «Ver invernadero» (o tocando la tarjeta) de la Vista general.
+// Se entra desde «Detalles del invernadero» (o tocando la tarjeta) de la Vista general.
 // Sin lógica real: las órdenes se «confirman» con un Timer y la bomba falla la primera vez
 // para enseñar el error con «Reintentar».
 Rectangle {
@@ -13,22 +13,23 @@ Rectangle {
     color: Style.fondo
 
     // ── Un mando (bomba, ventanas, calefacción, mallas) ─────────────────
-    // tipo "onoff": Encender/Apagar o Abrir/Cerrar · tipo "porcentaje": abre el selector 0–100 %
+    // tipo "onoff": Encender/Apagar · tipo "porcentaje": abre el selector 0–100 %
+    // El estado lo dice el simulador (encendido / valor). Al pulsar se emite ordenar()
+    // y quien usa el mando llama a la orden del simulador.
     component Actuador: Rectangle {
         id: act
         property string nombre
+        property string equipo               // nombre que usa el simulador en ordenCumplida / ordenFallida
         property string tipo: "onoff"
-        property string estado: ""           // "Apagada", "Encendida", "Abierta", "Cerrada"
+        property bool encendido: false       // para los de encender/apagar
         property int valor: 0                // para los de porcentaje
         property int valorPendiente: 0
         property bool enviando: false        // «Orden enviada…» hasta que el equipo responde
         property bool error: false
-        property bool fallaPrimera: false    // para enseñar el error una vez
-        readonly property string contrario: estado === "Encendida" ? "Apagada" : estado === "Apagada" ? "Encendida"
-                                          : estado === "Abierta" ? "Cerrada" : "Abierta"
-        readonly property string accion: tipo === "porcentaje" ? "Cambiar %"
-                                       : estado === "Encendida" ? "Apagar" : estado === "Apagada" ? "Encender"
-                                       : estado === "Abierta" ? "Cerrar" : "Abrir"
+        property string motivo: ""
+        signal ordenar()
+        readonly property string estado: encendido ? "Encendida" : "Apagada"
+        readonly property string accion: tipo === "porcentaje" ? "Cambiar %" : encendido ? "Apagar" : "Encender"
 
         Layout.fillWidth: true
         Layout.preferredHeight: Style.panel ? Style.altoBoton : 72
@@ -36,15 +37,20 @@ Rectangle {
         border.color: error ? Style.rojo : Style.borde
         radius: Style.radio
 
-        // El equipo «responde» al segundo y medio
-        Timer {
-            interval: 1500
-            running: act.enviando
-            onTriggered: {
-                act.enviando = false
-                if (act.fallaPrimera) { act.fallaPrimera = false; act.error = true }
-                else if (act.tipo === "porcentaje") act.valor = act.valorPendiente
-                else act.estado = act.contrario
+        // Al cambiar de invernadero, el aviso de la orden anterior ya no vale
+        Connections {
+            target: Estado
+            function onInvernaderoChanged() { act.error = false; act.enviando = false }
+        }
+
+        // Respuesta del equipo (señales del simulador, S3: Connections)
+        Connections {
+            target: Estado.sim
+            function onOrdenCumplida(equipo) {
+                if (equipo === act.equipo) act.enviando = false
+            }
+            function onOrdenFallida(equipo, motivo) {
+                if (equipo === act.equipo) { act.enviando = false; act.error = true; act.motivo = motivo }
             }
         }
 
@@ -62,11 +68,12 @@ Rectangle {
             }
             Label {
                 text: act.enviando ? "⏳ Orden enviada…"
-                    : act.error ? "⚠ Sin respuesta"
+                    : act.error ? "⚠ " + act.motivo
                     : act.tipo === "porcentaje" ? act.valor + " %" : act.estado
                 font.pixelSize: act.enviando || act.error ? Style.tamEtiqueta : Style.tamTexto
                 font.bold: true
                 color: act.error ? Style.rojo : Style.texto
+                elide: Text.ElideRight
                 Layout.fillWidth: true
             }
             Button {
@@ -75,13 +82,14 @@ Rectangle {
                 focusPolicy: Qt.NoFocus
                 font.pixelSize: Style.tamEtiqueta
                 Layout.preferredWidth: Style.panel ? 130 : 180
-                Layout.preferredHeight: Style.altoBoton - 8
+                Layout.preferredHeight: Style.altoBoton
                 opacity: Estado.manual ? 1 : 0.5
                 onClicked: {
                     if (!Estado.manual) { aviso.visible = true; return }   // RN: «Pasa a manual»
-                    if (act.error) { act.error = false; act.enviando = true; return }
                     if (act.tipo === "porcentaje") { selector.actuador = act; selector.open(); return }
+                    act.error = false
                     act.enviando = true
+                    act.ordenar()
                 }
             }
         }
@@ -90,22 +98,33 @@ Rectangle {
     // ── Una válvula de riego (una por sector) ───────────────────────────
     component Valvula: Button {
         id: valv
-        property string sector
-        property bool abierta: false
+        property int sector                  // 1, 2 o 3
+        property bool abierta: false         // lo dice el simulador
         property bool enviando: false
         Layout.fillWidth: true
-        Layout.preferredHeight: Style.altoBoton - 8
+        Layout.preferredHeight: Style.altoBoton
         focusPolicy: Qt.NoFocus
         enabled: !enviando
         opacity: Estado.manual ? 1 : 0.5
-        font.pixelSize: Style.panel ? 16 : Style.tamEtiqueta
-        text: sector + " · " + (enviando ? "⏳" : abierta ? "Abierta" : "Cerrada")
-        Timer { interval: 1500; running: valv.enviando; onTriggered: { valv.enviando = false; valv.abierta = !valv.abierta } }
+        font.pixelSize: Style.tamEtiqueta
+        text: "S" + sector + " · " + (enviando ? "⏳" : abierta ? "Abierta" : "Cerrada")
+        Connections {
+            target: Estado
+            function onInvernaderoChanged() { valv.enviando = false }
+        }
+        Connections {
+            target: Estado.sim
+            function onOrdenCumplida(equipo) {
+                if (equipo === "Válvula " + valv.sector) valv.enviando = false
+            }
+        }
         onClicked: {
             if (!Estado.manual) { aviso.visible = true; return }
             enviando = true
+            Estado.sim.ordenValvula(sector, !abierta)
         }
     }
+
 
     ColumnLayout {
         anchors.fill: parent
@@ -142,7 +161,7 @@ Rectangle {
                 anchors.leftMargin: Style.margen
                 anchors.rightMargin: Style.margen
                 Label {
-                    text: "⚠ HELADA" + (Estado.alarma === 2 ? " (reconocida)" : "")
+                    text: "⚠ HELADA"
                     color: Style.rojo
                     font.pixelSize: Style.tamTexto
                     font.bold: true
@@ -201,15 +220,16 @@ Rectangle {
                                 anchors.rightMargin: Style.separacion
                                 spacing: 0
                                 RowLayout {
+                                    Layout.fillWidth: true
                                     Label { text: "Interior"; font.pixelSize: Style.tamTexto; font.bold: true; Layout.fillWidth: true }
                                     Label {
-                                        text: Estado.heladaAqui ? "4,8 °C" : Estado.invernadero === 2 ? "6,2 °C" : "21,4 °C"
+                                        text: Estado.tInterior
                                         font.pixelSize: Style.tamValor; font.bold: true
                                         color: Estado.heladaAqui ? Style.rojo : Style.texto
                                     }
                                     Label {
                                         visible: !Style.panel
-                                        text: Estado.heladaAqui ? "↓ Bajando" : Estado.invernadero === 2 ? "↑ Subiendo" : "→ Estable"   // tendencia
+                                        text: Estado.tendencia
                                         font.pixelSize: Style.tamEtiqueta
                                         color: Estado.heladaAqui ? Style.rojo : Style.textoSec
                                         Layout.leftMargin: Style.separacion
@@ -218,8 +238,8 @@ Rectangle {
                                 Label {
                                     visible: Estado.heladaAqui || Style.panel
                                     // en el panel la tendencia va en esta segunda línea (no cabe al lado)
-                                    text: Estado.heladaAqui ? (Style.panel ? "↓ Bajando · umbral 5 °C" : "⚠ Por debajo del umbral de helada: 5 °C")
-                                                            : Estado.invernadero === 2 ? "↑ Subiendo" : "→ Estable"
+                                    text: Estado.heladaAqui ? (Style.panel ? "⚠ Menos de " + Estado.umbralHelada + " °C" : "⚠ Por debajo del umbral de helada: " + Estado.umbralHelada + " °C")
+                                                            : Estado.tendencia
                                     font.pixelSize: Style.tamEtiqueta
                                     font.bold: Estado.heladaAqui
                                     color: Estado.heladaAqui ? Style.rojo : Style.textoSec
@@ -232,11 +252,11 @@ Rectangle {
                             columnSpacing: Style.margen
                             Layout.leftMargin: Style.separacion
                             Label { text: "Exterior"; font.pixelSize: Style.tamEtiqueta }
-                            Label { text: Estado.invernadero === 2 ? "-2 °C" : "12 °C"; font.pixelSize: Style.tamTexto }
+                            Label { text: Estado.tExterior; font.pixelSize: Style.tamTexto }
                             Label { text: "Humedad aire"; font.pixelSize: Style.tamEtiqueta }
-                            Label { text: "68 %"; font.pixelSize: Style.tamTexto }
+                            Label { text: Estado.hAire; font.pixelSize: Style.tamTexto }
                             Label { text: "Radiación"; font.pixelSize: Style.tamEtiqueta }
-                            Label { text: Estado.invernadero === 2 ? "0 W/m²" : "410 W/m²"; font.pixelSize: Style.tamTexto }
+                            Label { text: Estado.radiacion; font.pixelSize: Style.tamTexto }
                         }
                     }
 
@@ -244,24 +264,27 @@ Rectangle {
                         Layout.fillWidth: true
                         titulo: "Humedad del suelo"
                         Repeater {
-                            model: ListModel {
-                                ListElement { sector: "Sector 1"; humedad: "62 %" }
-                                ListElement { sector: "Sector 2"; humedad: "58 %" }
-                                ListElement { sector: "Sector 3"; humedad: "60 %" }
-                            }
+                            // los 3 sectores, del simulador
+                            model: [Estado.sim.humedadSuelo1, Estado.sim.humedadSuelo2, Estado.sim.humedadSuelo3]
                             Rectangle {
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: Style.panel ? 44 : Style.altoBoton
+                                Layout.preferredHeight: Style.altoBoton
                                 border.color: Style.borde
                                 radius: Style.radio
                                 RowLayout {
                                     anchors.fill: parent
                                     anchors.leftMargin: Style.separacion
                                     anchors.rightMargin: Style.separacion
-                                    Label { text: model.sector; font.pixelSize: Style.tamTexto; Layout.fillWidth: true }
-                                    Label { text: model.humedad; font.pixelSize: Style.tamTexto; font.bold: true }
+                                    Label { text: (Style.panel ? "S" : "Sector ") + (index + 1); font.pixelSize: Style.tamTexto; Layout.fillWidth: true }
+                                    Label { text: Math.round(modelData) + " %"; font.pixelSize: Style.tamTexto; font.bold: true }
                                     // lo normal va en gris: el color se reserva para lo anormal (ISA-101)
-                                    Label { text: "✓ Normal"; color: Style.textoSec; font.pixelSize: Style.tamEtiqueta; Layout.leftMargin: Style.margen }
+                                    Label {
+                                        text: modelData < 30 ? "⚠ Seco" : "✓ Normal"
+                                        color: modelData < 30 ? Style.ambar : Style.textoSec
+                                        font.bold: modelData < 30
+                                        font.pixelSize: Style.tamEtiqueta
+                                        Layout.leftMargin: Style.margen
+                                    }
                                 }
                             }
                         }
@@ -301,11 +324,15 @@ Rectangle {
                         wrapMode: Text.WordWrap
                         text: Estado.manual ? "✋ En manual los mandos se accionan al momento. Las alarmas siguen activas."
                                             : "⟳ En automático los mandos están bloqueados (en gris). Pasa a manual para usarlos."
-                        font.pixelSize: Style.panel ? 16 : Style.tamEtiqueta
+                        font.pixelSize: Style.tamEtiqueta
                         color: Style.textoSec
                     }
 
-                    Actuador { nombre: "Bomba"; estado: "Apagada"; fallaPrimera: true }
+                    Actuador {
+                        nombre: "Bomba"; equipo: "Bomba"
+                        encendido: Estado.sim.bomba
+                        onOrdenar: Estado.sim.ordenBomba(!encendido)
+                    }
 
                     // Una válvula por sector
                     Rectangle {
@@ -325,15 +352,27 @@ Rectangle {
                                 Layout.preferredWidth: Style.panel ? 80 : 280
                                 color: Estado.manual ? Style.texto : Style.textoSec
                             }
-                            Valvula { sector: "S1" }
-                            Valvula { sector: "S2" }
-                            Valvula { sector: "S3" }
+                            Valvula { sector: 1; abierta: Estado.sim.valvula1 }
+                            Valvula { sector: 2; abierta: Estado.sim.valvula2 }
+                            Valvula { sector: 3; abierta: Estado.sim.valvula3 }
                         }
                     }
 
-                    Actuador { nombre: "Ventanas"; tipo: "porcentaje"; valor: 20 }
-                    Actuador { nombre: "Calefacción"; estado: "Apagada" }
-                    Actuador { nombre: "Mallas de sombra"; tipo: "porcentaje"; valor: 30 }
+                    Actuador {
+                        nombre: "Ventanas"; equipo: "Ventanas"; tipo: "porcentaje"
+                        valor: Estado.sim.ventanas
+                        onOrdenar: Estado.sim.ordenVentanas(valorPendiente)
+                    }
+                    Actuador {
+                        nombre: "Calefacción"; equipo: "Calefacción"
+                        encendido: Estado.sim.calefaccion
+                        onOrdenar: Estado.sim.ordenCalefaccion(!encendido)
+                    }
+                    Actuador {
+                        nombre: "Mallas de sombra"; equipo: "Mallas"; tipo: "porcentaje"
+                        valor: Estado.sim.mallas
+                        onOrdenar: Estado.sim.ordenMallas(valorPendiente)
+                    }
 
                     // Aviso al tocar un mando en automático
                     Rectangle {
@@ -348,7 +387,7 @@ Rectangle {
                             anchors.leftMargin: Style.margen
                             anchors.rightMargin: Style.separacion
                             Label { text: "En automático los mandos no se accionan."; color: Style.blanco; font.pixelSize: Style.tamEtiqueta; wrapMode: Text.WordWrap; Layout.fillWidth: true }
-                            Button { text: "Pasar a manual"; font.pixelSize: Style.tamEtiqueta; Layout.preferredHeight: Style.altoBoton - 8; onClicked: { aviso.visible = false; dialogoModo.open() } }
+                            Button { text: "Pasar a manual"; font.pixelSize: Style.tamEtiqueta; Layout.preferredHeight: Style.altoBoton; onClicked: { aviso.visible = false; dialogoModo.open() } }
                         }
                     }
                 }
@@ -401,7 +440,7 @@ Rectangle {
                                 confirmarVentanas.actuador = act
                                 confirmarVentanas.open()
                             }
-                            else if (modelData !== act.valor) act.enviando = true
+                            else if (modelData !== act.valor) { act.enviando = true; act.ordenar() }
                         }
                     }
                 }
@@ -421,11 +460,11 @@ Rectangle {
         id: confirmarVentanas
         property var actuador: null
         title: "¿Abrir ventanas con helada?"
-        texto: "Hay una alarma de helada activa en el invernadero 2 (4,8 °C). Abrir las ventanas al "
+        texto: "Hay una alarma de helada en el invernadero " + Estado.invernadero + " (" + Estado.tInterior + "). Abrir las ventanas al "
                + (actuador ? actuador.valorPendiente : 0) + " % hará bajar más la temperatura."
         textoAceptar: "Abrir igualmente"
         peligro: true
-        onAccepted: actuador.enviando = true
+        onAccepted: { actuador.enviando = true; actuador.ordenar() }
     }
 
     // Cambio de modo con confirmación (RF-05)
@@ -436,9 +475,7 @@ Rectangle {
                              : "La programación deja de aplicarse en el " + Estado.nombres[Estado.invernadero - 1] + ". Las alarmas siguen activas."
         textoAceptar: Estado.manual ? "Volver a automático" : "Pasar a manual"
         onAccepted: {
-            if (Estado.invernadero === 1) Estado.manual1 = !Estado.manual1
-            else if (Estado.invernadero === 2) Estado.manual2 = !Estado.manual2
-            else Estado.manual3 = !Estado.manual3
+            Estado.sim.ponerManual(!Estado.manual)
             aviso.visible = false
         }
     }

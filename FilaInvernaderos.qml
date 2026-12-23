@@ -6,6 +6,9 @@ import "estilo"
 // Segunda fila: elegir invernadero (1 clic, RF-06) y, al lado, el modo (RF-05).
 // En manual sale una franja ámbar «MODO MANUAL» con el tiempo que lleva y, pasadas 2 horas, un aviso.
 Rectangle {
+    id: fila
+    // true en la Vista general: ahí se ven los tres a la vez, así que salen los tres marcados
+    property bool todos: false
     height: Style.altoFila
     color: Style.blanco
     border.color: Style.borde
@@ -20,13 +23,13 @@ Rectangle {
             model: Estado.nombres
             BotonSeleccion {
                 // marca en el botón lo anormal del invernadero (texto + icono)
-                readonly property bool enAlarma: index === 1 && Estado.helada
+                readonly property bool enAlarma: supervisor.avisos[index] !== ""
                 readonly property bool enManual: index === 0 ? Estado.manual1 : index === 1 ? Estado.manual2 : Estado.manual3
                 text: (enAlarma ? "⚠ " : enManual ? "✋ " : "") + modelData
                 font.pixelSize: Style.panel ? Style.tamEtiqueta : Style.tamTexto
                 Layout.preferredWidth: Style.panel ? 200 : 220
                 Layout.preferredHeight: Style.altoBoton
-                seleccionado: Estado.invernadero === index + 1
+                seleccionado: fila.todos || Estado.invernadero === index + 1
                 onClicked: Estado.invernadero = index + 1
             }
         }
@@ -78,7 +81,7 @@ Rectangle {
                     text: Estado.masDeDosHoras ? (Style.panel ? "⚠ Más de 2 h: vuelve a automático" : "⚠ Más de 2 h en manual: vuelve a automático cuando puedas")
                                                : "La programación no se aplica"
                     color: Style.blanco
-                    font.pixelSize: Style.panel ? 16 : Style.tamEtiqueta
+                    font.pixelSize: Style.tamEtiqueta
                     font.bold: Estado.masDeDosHoras
                 }
             }

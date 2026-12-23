@@ -16,12 +16,12 @@ QtObject {
     readonly property color gris:       "#E8EDF1"   // franjas sin alarma / automático
     readonly property color borde:      "#C5CDD3"
     readonly property color texto:      "#1B2329"
-    readonly property color textoSec:   "#4A5761"
-    readonly property color azul:       "#1F5F8B"   // botón del menú seleccionado
-    readonly property color rojo:       "#B00020"   // alarma crítica
-    readonly property color verde:      "#1E6B3A"   // sin alarmas
-    readonly property color ambar:      "#8A5A00"   // MODO MANUAL
-    readonly property color morado:     "#6B46C1"   // abonado
+    readonly property color textoSec:   "#434F58"
+    readonly property color azul:       "#1B5278"   // botón del menú seleccionado
+    readonly property color rojo:       "#A0001D"   // alarma crítica
+    readonly property color verde:      "#195930"   // sin alarmas
+    readonly property color ambar:      "#6C4600"   // MODO MANUAL
+    readonly property color morado:     "#5737A3"   // abonado
     readonly property color moradoClaro: "#EEE8F8"
     readonly property color azulClaro:  "#E3EEF9"   // riego
     readonly property color grisClaro:  "#D5DCE1"   // mandos desactivados

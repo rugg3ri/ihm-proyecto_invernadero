@@ -14,9 +14,9 @@ Rectangle {
     // Lo que cambia (alarma y modo) sale de Estado, para que todas las pantallas digan lo mismo.
     ListModel {
         id: invernaderos
-        ListElement { numero: 1; cultivo: "Tomate";   aviso: "Sin avisos"; temperatura: "24,1"; humedad: "64" }
-        ListElement { numero: 2; cultivo: "Pimiento"; aviso: "Sin avisos"; temperatura: "6,2";  humedad: "70" }
-        ListElement { numero: 3; cultivo: "Tomate";   aviso: "Sin avisos"; temperatura: "23,6"; humedad: "66" }
+        ListElement { numero: 1; cultivo: "Tomate";   aviso: "Sin avisos" }
+        ListElement { numero: 2; cultivo: "Pimiento"; aviso: "Sin avisos" }
+        ListElement { numero: 3; cultivo: "Tomate";   aviso: "Sin avisos" }
     }
 
     // Recuadro de un valor: nombre a la izquierda, valor grande y unidad a la derecha (RNF-03: 32 px)
@@ -25,7 +25,7 @@ Rectangle {
         property string valor
         property string unidad
         Layout.fillWidth: true
-        Layout.preferredHeight: Style.panel ? 40 : 64
+        Layout.preferredHeight: Style.panel ? 44 : 64
         radius: Style.radio
         color: Style.blanco
         border.color: Style.borde
@@ -34,7 +34,7 @@ Rectangle {
             anchors.leftMargin: Style.separacion
             anchors.rightMargin: Style.separacion
             Label { text: nombre; font.pixelSize: Style.tamEtiqueta; color: Style.textoSec; Layout.fillWidth: true }
-            Label { text: valor; font.pixelSize: Style.panel ? Style.tamTitulo : Style.tamValor; font.bold: true; color: Style.texto }
+            Label { text: valor; font.pixelSize: Style.tamValor; font.bold: true; color: Style.texto }
             Label { text: unidad; font.pixelSize: Style.tamEtiqueta; color: Style.textoSec }
         }
     }
@@ -70,7 +70,8 @@ Rectangle {
                 model: invernaderos
                 Tarjeta {
                     id: tarjeta
-                    readonly property bool enAlarma: model.numero === 2 && Estado.helada
+                    readonly property var sim: Estado.sims[model.numero - 1]     // simulador de este invernadero
+                    readonly property bool enAlarma: supervisor.avisos[model.numero - 1] !== ""
                     readonly property bool enManual: model.numero === 1 ? Estado.manual1 : model.numero === 2 ? Estado.manual2 : Estado.manual3
                     readonly property bool hayAviso: enAlarma || enManual
                     Layout.fillWidth: true
@@ -103,8 +104,8 @@ Rectangle {
                                 anchors.centerIn: parent
                                 text: tarjeta.enAlarma ? "⚠ Alarma" : "✓ Normal"
                                 color: tarjeta.enAlarma ? Style.blanco : Style.texto
-                                font.pixelSize: Style.panel ? 16 : Style.tamTexto
-                                font.bold: true
+                                font.pixelSize: Style.panel ? Style.tamEtiqueta : Style.tamTexto
+                                font.bold: tarjeta.enAlarma
                             }
                         }
                         Rectangle {
@@ -116,8 +117,8 @@ Rectangle {
                             Label {
                                 anchors.centerIn: parent
                                 text: tarjeta.enManual ? "✋ Manual" : "⟳ Automático"
-                                font.pixelSize: Style.panel ? 16 : Style.tamTexto
-                                font.bold: true
+                                font.pixelSize: Style.panel ? Style.tamEtiqueta : Style.tamTexto
+                                font.bold: tarjeta.enManual
                                 color: tarjeta.enManual ? Style.blanco : Style.texto
                             }
                         }
@@ -126,8 +127,8 @@ Rectangle {
                     // Qué pasa (si hay aviso, en negrita)
                     Label {
                         Layout.fillWidth: true
-                        text: tarjeta.enAlarma ? "⚠ Helada: interior 4,8 °C (umbral 5 °C)"
-                            : tarjeta.enManual ? "✋ En manual desde hace 2 h 15 min"
+                        text: tarjeta.enAlarma ? "⚠ " + supervisor.avisos[model.numero - 1]
+                            : tarjeta.enManual ? "✋ En manual desde hace " + supervisor.tiemposManual[model.numero - 1]
                             : model.aviso
                         wrapMode: Text.WordWrap
                         font.pixelSize: Style.tamEtiqueta
@@ -136,19 +137,21 @@ Rectangle {
                     }
 
                     Valor {
-                        nombre: "Temperatura"
-                        valor: tarjeta.enAlarma ? "4,8" : model.temperatura
+                        nombre: Style.panel ? "Temp." : "Temperatura"
+                        valor: tarjeta.sim.sensorTempOk ? tarjeta.sim.tempInterior.toLocaleString(Estado.es, 'f', 1) : "--"
                         unidad: "°C"
-                        border.color: tarjeta.enAlarma ? Style.rojo : Style.borde
-                        color: tarjeta.enAlarma ? Style.rojoClaro : Style.blanco
+                        // en rojo solo si el problema es la temperatura (helada o sensor sin datos)
+                        readonly property bool temperaturaMal: supervisor.heladas[model.numero - 1] || !tarjeta.sim.sensorTempOk
+                        border.color: temperaturaMal ? Style.rojo : Style.borde
+                        color: temperaturaMal ? Style.rojoClaro : Style.blanco
                     }
-                    Valor { nombre: "Humedad";     valor: model.humedad;     unidad: "%" }
+                    Valor { nombre: "Humedad"; valor: Math.round(tarjeta.sim.humedadInterior); unidad: "%" }
 
                     Item { Layout.fillHeight: true }
 
                     Button {
                         id: botonVer
-                        text: "›  Ver invernadero " + model.numero
+                        text: (Style.panel ? "›  Detalles inv. " : "›  Detalles del invernadero ") + model.numero
                         focusPolicy: Qt.NoFocus
                         Layout.fillWidth: true
                         Layout.preferredHeight: Style.panel ? 44 : Style.altoBoton
