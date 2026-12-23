@@ -18,5 +18,6 @@
         <file>Confirmacion.qml</file>
         <file>DialogoUsuario.qml</file>
         <file>VentanaAlarma.qml</file>
+        <file>VentanaFallos.qml</file>
     </qresource>
 </RCC>

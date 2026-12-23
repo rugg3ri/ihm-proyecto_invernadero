@@ -5,7 +5,7 @@ import "estilo"
 
 // Cambiar usuario (RF-09): lista de usuarios; PIN de 4 cifras solo para el ingeniero.
 // También lo abre «Enterado» cuando no hay sesión (paraEnterado: true).
-// PIN de ejemplo del ingeniero: 1234 (no hay lógica real).
+// PIN del ingeniero: 1234.
 Confirmacion {
     id: dialogo
     property bool paraEnterado: false
@@ -19,7 +19,7 @@ Confirmacion {
     onAboutToShow: { elegido = ""; pin.text = "" }
     onAccepted: {
         Estado.usuario = elegido
-        if (paraEnterado) { Estado.reconocidaPor = elegido; Estado.alarma = Estado.alarma === 3 ? 0 : 2 }
+        if (paraEnterado) supervisor.reconocer(elegido)
         paraEnterado = false
     }
     onRejected: paraEnterado = false

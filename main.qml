@@ -13,6 +13,8 @@ ApplicationWindow {
     width: Style.anchoVentana
     height: Style.altoVentana
     visible: true
+    // PC: ventana maximizada · panel: ventana de 1024×600 (F2)
+    Component.onCompleted: if (!Style.panel) showMaximized()
     title: "Invernaderos · Prototipo"
     color: Style.fondo
 
@@ -21,22 +23,37 @@ ApplicationWindow {
     DialogoUsuario { id: dialogoUsuario }
     VentanaAlarma { }
 
-    // Teclas para probar (no hay lógica real)
-    // F3: estado de la alarma de helada: activa → reconocida → resuelta sin reconocer → sin alarmas → activa
-    Shortcut { sequence: "F3"; onActivated: { Estado.alarma = (Estado.alarma + 1) % 4; Estado.silenciada = false; Estado.reconocidaPor = Estado.usuario === "" ? "Antonio" : Estado.usuario } }
+    // Ventana para provocar fallos en la demostración: F9 (o Ctrl+Mayús+F) la abre y la cierra
+    VentanaFallos { id: ventanaFallos }
+    Shortcut {
+        sequences: ["F9", "Ctrl+Shift+F"]
+        context: Qt.ApplicationShortcut      // funciona desde las dos ventanas
+        onActivated: ventanaFallos.visible = !ventanaFallos.visible
+    }
+
+    // Atajos de los mismos fallos en el invernadero seleccionado
+    // F5 helada · F6 bomba averiada · F7 sensor sin datos · F8 corte de agua (otra vez = se arregla)
+    Shortcut { sequence: "F5"; onActivated: Estado.sim.provocarHelada(!Estado.sim.falloHelada) }
+    Shortcut { sequence: "F6"; onActivated: Estado.sim.provocarFalloBomba(!Estado.sim.falloBomba) }
+    Shortcut { sequence: "F7"; onActivated: Estado.sim.provocarFalloSensor(!Estado.sim.falloSensor) }
+    Shortcut { sequence: "F8"; onActivated: Estado.sim.provocarCorteAgua(!Estado.sim.falloAgua) }
+
     // F4: cambia el modo del invernadero seleccionado sin pedir confirmación (solo para probar)
     Shortcut {
         sequence: "F4"
-        onActivated: {
-            if (Estado.invernadero === 1) Estado.manual1 = !Estado.manual1
-            else if (Estado.invernadero === 2) Estado.manual2 = !Estado.manual2
-            else Estado.manual3 = !Estado.manual3
-        }
+        onActivated: Estado.sim.ponerManual(!Estado.manual)
     }
     Shortcut {
         sequence: "F2"                       // cambia entre PC y panel de la caseta
         onActivated: {
             Style.panel = !Style.panel
+            if (Style.panel) {
+                // primero se sale de maximizada y luego se pone el tamaño del panel
+                ventana.showNormal()
+                ventana.width = Style.anchoVentana
+                ventana.height = Style.altoVentana
+            }
+            else ventana.showMaximized()
             // en el panel no existen Tendencias, Programación ni Consignas: vuelve a la Vista general
             if (Style.panel && ["Tendencias", "Programación del riego", "Consignas de clima"].indexOf(pila.currentItem.titulo) >= 0) {
                 pila.clear()
@@ -54,7 +71,7 @@ ApplicationWindow {
             Layout.fillWidth: true
             // «Ver Inv. 2»: abre el detalle del invernadero con la alarma
             onVerInvernadero: {
-                Estado.invernadero = 2
+                Estado.invernadero = supervisor.invernadero
                 pila.clear()
                 pila.push("qrc:/VistaGeneral.qml")
                 pila.push("qrc:/DetalleInvernadero.qml")
@@ -63,6 +80,8 @@ ApplicationWindow {
 
         FilaInvernaderos {
             Layout.fillWidth: true
+            // en la Vista general y en el Historial se ven los tres invernaderos a la vez
+            todos: pila.currentItem ? ["Vista general", "Historial de alarmas"].indexOf(pila.currentItem.titulo) >= 0 : false
         }
 
         RowLayout {
