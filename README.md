@@ -1,46 +1,68 @@
-# Prototipo QML · versión final (entrega 4)
+# Invernaderos · Aplicación de supervisión (entrega 5)
+
+Proyecto de IHM, Tema A: invernadero automatizado.
+Grupo: Roberto Noguera, Iván Tortajada, Vicente Milara y Sergio Criado.
+
+Interfaz en Qt Quick (QML) y lógica en C++, conectada a un simulador de los tres invernaderos.
+
+## Requisitos
+
+- **Qt 6.12** o superior (probado con **Qt 6.12.1 · MinGW 64-bit** en Windows) y Qt Creator.
+  Con Qt 6.11 la pantalla de Tendencias no carga: usa partes de Qt Graphs más nuevas.
+- Módulos: Qt Quick, Qt Quick Controls 2, Qt Widgets (vienen con Qt) y **Qt Graphs**
+  (se marca en Qt Maintenance Tool, dentro de la versión de Qt, en «Additional Libraries»).
 
 ## Compilar y ejecutar
 
-**Requisitos:** Qt 6 con los módulos Qt Quick y Qt Quick Controls 2, y Qt Creator.
-Probado con Qt 6.11.3 · MinGW 64-bit en Windows.
-
 1. Clonar el repositorio y situarse en la versión de la entrega:
+   ```
+   git clone https://github.com/rugg3ri/ihm-proyecto_invernadero
+   cd ihm-proyecto_invernadero
+   git checkout entrega5
+   ```
 2. Abrir `invernadero.pro` en Qt Creator.
-3. Elegir el kit «Desktop Qt 6.x MinGW 64-bit» (o el que haya en el laboratorio) y pulsar *Configure Project*.
-4. Ejecutar con **Ctrl+R** (o el triángulo verde).
+3. Elegir el kit «Desktop Qt 6.12.x MinGW 64-bit» y pulsar *Configure Project*.
+4. Compilar y ejecutar con **Ctrl+R**.
 
-La ventana se abre en modo PC (1920×1080). Con **F2** pasa al panel de la caseta (1024×600).
-No hace falta el simulador: es un prototipo sin lógica, con datos fijos.
+La aplicación se abre maximizada en modo PC (1920×1080). Con **F2** pasa al panel de la caseta (1024×600).
 
-## Teclas para probar
-- **F2** cambia entre PC (1920×1080, José Luis · Ingeniero) y panel de la caseta
-  (1024×600, Antonio · Operario). En el panel el menú solo tiene Vista general e Historial.
-- **F3** pasa la alarma de helada por sus estados: activa → reconocida → resuelta sin reconocer → sin alarmas.
-- **F4** cambia el modo del invernadero seleccionado sin pedir confirmación (en la pantalla sí la pide).
+## Datos que guarda
 
-## Qué se ve al abrir
-- Inv. 1 normal, Inv. 2 con **helada activa** (ventana emergente hasta pulsar «Enterado») e Inv. 3 en **manual** desde hace más de 2 h.
-- Fila 1: barra de alarmas con contador, estado, «Silenciar», «Enterado» y «Ver Inv. 2».
-- Fila 2: invernaderos (con ⚠ o ✋ si algo es anormal) y el modo; en manual, franja ámbar con el tiempo y aviso a las 2 h.
-- «Cambiar usuario»: lista de usuarios; el ingeniero pide PIN (**1234** en el prototipo). Sin sesión, «Enterado» pide el usuario.
+En la carpeta del ejecutable (por ejemplo `build/.../debug/`) crea y actualiza:
+`historial.csv` (alarmas y eventos), `medidas.csv` (últimos 7 días para Tendencias),
+`programa.csv` (riegos y abonados) y `consignas.csv`.
+Las medidas solo se toman con la aplicación abierta (una cada 10 s); los ratos sin medidas
+salen en Tendencias como franjas grises «sin registro». Para empezar desde cero basta con borrar los ficheros.
 
-## Pantallas
-- **Vista general**: toda la tarjeta se puede pulsar.
-- **Detalle**: temperatura interior con su umbral y acción recomendada si hay helada; una válvula por sector;
-  ventanas y mallas con selector 0–100 %; abrir ventanas con helada pide confirmación;
-  cada orden sale como «⏳ Orden enviada…» y luego el estado (la bomba falla la primera vez para ver «Reintentar»).
-- **Historial**: estados Activa, Reconocida, Resuelta y Resuelta sin reconocer; cambios con valor anterior → nuevo; cada fila abre su detalle.
-- **Tendencias**: dos ejes, selector de sector y marca de alarma con su ficha (al pasar el ratón o tocarla) y enlace al historial.
-- **Programación del riego**: tipo y sector en el panel de edición, aviso de solape con «Guardar» desactivado y confirmación al guardar.
-  Desde Tendencias, «Ir a programación del sector N >» abre ese riego ya seleccionado (CU3).
-- **Consignas**: bloqueadas sin sesión de ingeniero, rango permitido en cada valor, error si la máxima no supera la mínima,
-  confirmación con valor anterior → nuevo y «Último cambio».
+## Usuarios
+
+- **Antonio** · Operario · sin PIN.
+- **José Luis** · Ingeniero · PIN **1234**. Solo él puede cambiar las consignas.
+
+## Provocar fallos (demostración)
+
+- **F9** (o Ctrl+Mayús+F): ventana para provocar y arreglar fallos en cualquier invernadero.
+- En el invernadero seleccionado: **F5** helada · **F6** bomba averiada · **F7** sensor sin datos ·
+  **F8** corte de agua. Pulsando otra vez la misma tecla, el fallo se arregla.
+- Mientras haya una alarma activa sin silenciar, suena el pitido del sistema
+  (cada segundo con la helada y cada 2 segundos con el resto).
+
+## Simulador
+
+`simulador_invernadero.h/.cpp` es un simulador **provisional hecho por el grupo**, porque todavía
+no tenemos el del profesor. Imita su forma: una clase C++ con propiedades y señales expuesta a QML.
+Para cambiarlo, solo hay que tocar los sitios marcados con `CAMBIO SIMULADOR`.
 
 ## Archivos
-`estilo/Style.qml`: colores y medidas · `estilo/Estado.qml`: invernadero, modos, alarma y usuario compartidos ·
-`Tarjeta.qml`: recuadro con título · `BotonSeleccion.qml`: botón marcado/no marcado ·
-`Confirmacion.qml`: diálogo «acción / Cancelar» en castellano · `DialogoUsuario.qml`: cambiar usuario con PIN ·
-`VentanaAlarma.qml`: ventana emergente de alarma crítica.
 
-Capturas en `capturas_final/`.
+- `main.cpp`: crea el simulador y la lógica, y los pasa a QML.
+- `supervisor.h/.cpp`: alarmas (helada, bomba, sensor, agua), tiempo en manual y pitido.
+- `historial.h/.cpp`: historial de alarmas y eventos, y sus filtros.
+- `medidas.h/.cpp`: medidas para Tendencias.
+- `programacion.h/.cpp`: programación del riego y del abonado.
+- `consignas.h/.cpp`: consignas de clima y umbral de helada.
+- `estilo/Style.qml`: colores y medidas · `estilo/Estado.qml`: estado compartido por las pantallas.
+- Pantallas: `VistaGeneral.qml`, `DetalleInvernadero.qml`, `Historial.qml`, `Tendencias.qml`,
+  `ProgramacionRiego.qml`, `Consignas.qml`.
+- Comunes: `BarraAlarmas.qml`, `FilaInvernaderos.qml`, `MenuLateral.qml`, `VentanaAlarma.qml`,
+  `VentanaFallos.qml`, `Confirmacion.qml`, `DialogoUsuario.qml`, `Tarjeta.qml`, `BotonSeleccion.qml`.
